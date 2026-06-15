@@ -1,0 +1,21 @@
+[build]
+  command   = "pip install -r requirements.txt --target netlify/functions/packages"
+  functions = "netlify/functions"
+  publish   = "static"
+
+[build.environment]
+  PYTHON_VERSION = "3.11"
+  NETLIFY        = "true"
+
+# Static files served directly by Netlify CDN
+[[headers]]
+  for = "/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000"
+
+# Everything else goes to the Flask function
+[[redirects]]
+  from   = "/*"
+  to     = "/.netlify/functions/app/:splat"
+  status = 200
+  force  = false

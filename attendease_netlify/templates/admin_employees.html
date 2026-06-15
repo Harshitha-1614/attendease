@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+{% block page_title %}Employees{% endblock %}
+{% block content %}
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">All Employees</div>
+            <div class="card-subtitle">{{ employees|length }} team members</div>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Employee ID</th>
+                    <th>Name</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Joined</th>
+                    <th>Today's Status</th>
+                    <th>Behavior Report</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in employees %}
+                <tr>
+                    <td class="cell-muted">{{ e.employee_id }}</td>
+                    <td class="cell-name">{{ e.name }}</td>
+                    <td>{{ e.department }}</td>
+                    <td class="cell-muted">{{ e.designation }}</td>
+                    <td class="cell-muted">{{ e.join_date }}</td>
+                    <td>
+                        {% if e.today_status == 'Not Marked' %}
+                        <span class="badge badge-notmarked">Not Marked</span>
+                        {% else %}
+                        <span class="badge badge-{{ e.today_status|lower|replace(' ','') }}">{{ e.today_status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{{ url_for('employee_report', emp_id=e.employee_id) }}" class="btn btn-outline btn-sm">View Report</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Apply Leave{% endblock %}
+{% block page_title %}Apply Leave{% endblock %}
+{% block content %}
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">New Leave Request</div>
+                <div class="card-subtitle">Fill in the details below to submit a request</div>
+            </div>
+        </div>
+        <form method="POST">
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">From date</label>
+                    <input type="date" name="from_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">To date</label>
+                    <input type="date" name="to_date" class="form-control" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Leave type</label>
+                <select name="leave_type" class="form-control" required>
+                    <option value="">Select leave type</option>
+                    <option>Casual Leave</option>
+                    <option>Sick Leave</option>
+                    <option>Earned Leave</option>
+                    <option>Work From Home</option>
+                    <option>Unpaid Leave</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Reason</label>
+                <textarea name="reason" class="form-control" placeholder="Briefly describe the reason for your leave" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Submit Request</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Your Requests</div>
+                <div class="card-subtitle">Status of your recent leave applications</div>
+            </div>
+        </div>
+        <div class="timeline-list">
+            {% for l in leaves %}
+            <div class="timeline-item">
+                <div>
+                    <div class="timeline-date">{{ l.leave_type }}</div>
+                    <div class="timeline-day">{{ l.from_date }} → {{ l.to_date }}</div>
+                </div>
+                <span class="badge badge-{{ l.status|lower }}">{{ l.status }}</span>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+                <div class="empty-state-title">No leave requests yet</div>
+                <div>Your submitted requests will appear here.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

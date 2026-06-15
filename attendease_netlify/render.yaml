@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: attendease
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: ANTHROPIC_API_KEY
+        sync: false
+    disk:
+      name: attendease-db
+      mountPath: /opt/render/project/src
+      sizeGB: 1

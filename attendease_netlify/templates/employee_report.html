@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}{{ user.name }} — Report{% endblock %}
+{% block page_title %}Employee Report{% endblock %}
+{% block content %}
+
+<!-- Header Bar -->
+<div class="card rpt-header">
+    <div class="rpt-header-left">
+        <div class="user-avatar rpt-avatar">
+            {{ user.name[0] }}{{ user.name.split(' ')[1][0] if ' ' in user.name else '' }}
+        </div>
+        <div>
+            <div class="rpt-name">{{ user.name }}</div>
+            <div class="card-subtitle">{{ user.designation }} &middot; {{ user.department }} &middot; ID: {{ user.employee_id }} &middot; Joined {{ user.join_date }}</div>
+        </div>
+    </div>
+    <div class="rpt-header-right">
+        <span class="badge badge-{{ category|lower|replace(' ','')|replace('-','') }} rpt-category-badge">
+            {{ category }}{% if category == 'Regular' %} Attendee{% elif category == 'At-Risk' %} Employee{% else %} Pattern{% endif %}
+        </span>
+        <a href="{{ url_for('admin_employees') }}" class="btn btn-outline btn-sm">← Back</a>
+    </div>
+</div>
+
+<!-- Metric Cards Row -->
+<div class="rpt-metrics">
+    <div class="rpt-metric">
+        <div class="rpt-metric-val" style="color: var(--forest);">{{ stats.attendance_pct }}%</div>
+        <div class="rpt-metric-lbl">Attendance Rate</div>
+    </div>
+    <div class="rpt-metric">
+        <div class="rpt-metric-val">{{ stats.days_present }}<span class="rpt-metric-sub">/{{ stats.total_working_days }}</span></div>
+        <div class="rpt-metric-lbl">Days Present</div>
+    </div>
+    <div class="rpt-metric">
+        <div class="rpt-metric-val" style="color: {% if stats.absences >= 5 %}var(--coral){% elif stats.absences >= 2 %}var(--amber){% else %}var(--forest){% endif %};">{{ stats.absences }}</div>
+        <div class="rpt-metric-lbl">Absences</div>
+    </div>
+    <div class="rpt-metric">
+        <div class="rpt-metric-val" style="color: {% if stats.late_arrivals >= 4 %}var(--amber){% else %}var(--forest){% endif %};">{{ stats.late_arrivals }}</div>
+        <div class="rpt-metric-lbl">Late Arrivals</div>
+    </div>
+    <div class="rpt-metric">
+        <div class="rpt-metric-val">{{ stats.avg_working_hours }}<span class="rpt-metric-sub">h</span></div>
+        <div class="rpt-metric-lbl">Avg Hours/Day</div>
+    </div>
+    <div class="rpt-metric">
+        <div class="rpt-metric-val" style="color: var(--forest);">{{ stats.max_streak }}<span class="rpt-metric-sub">d</span></div>
+        <div class="rpt-metric-lbl">Best Streak</div>
+    </div>
+</div>
+
+<!-- Two-column: patterns + classification -->
+<div class="grid-2" style="margin-top:20px;">
+
+    <!-- Weekly Patterns -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Weekly Patterns</div>
+                <div class="card-subtitle">Day-wise attendance rate — last 30 days</div>
+            </div>
+        </div>
+        <div style="padding: 8px 0;">
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span>Monday</span>
+                    <span class="legend-num">{{ (stats.monday_rate*100)|round(0)|int }}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats.monday_rate*100)|round(0) }}%;"></div></div>
+            </div>
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span>Tuesday – Thursday</span>
+                    <span class="legend-num">{{ stats.attendance_pct }}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ stats.attendance_pct }}%; background:var(--forest);"></div></div>
+            </div>
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span>Friday</span>
+                    <span class="legend-num">{{ (stats.friday_rate*100)|round(0)|int }}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats.friday_rate*100)|round(0) }}%; background: var(--amber);"></div></div>
+            </div>
+        </div>
+
+        <!-- Mini calendar-style bar chart for last 14 records -->
+        <div style="margin-top: 20px; border-top: 1px solid var(--border-soft); padding-top: 18px;">
+            <div class="card-subtitle" style="margin-bottom:10px;">Last 14 Working Days</div>
+            <div class="rpt-bar-row">
+                {% for r in records[:14]|reverse %}
+                <div class="rpt-bar-col">
+                    <div class="rpt-bar-wrap">
+                        <div class="rpt-bar rpt-bar-{{ r.status|lower|replace(' ','') }}"
+                             title="{{ r.date }}: {{ r.status }}{% if r.working_hours %} ({{ r.working_hours }}h){% endif %}">
+                        </div>
+                    </div>
+                    <div class="rpt-bar-lbl">{{ r.date[8:] }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="rpt-bar-legend">
+                <span><span class="rpt-dot rpt-dot-present"></span>Present</span>
+                <span><span class="rpt-dot rpt-dot-late"></span>Late</span>
+                <span><span class="rpt-dot rpt-dot-absent"></span>Absent</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Behavior Classification -->
+    <div class="card prediction-card">
+        <div class="card-subtitle" style="text-align:left; margin-bottom:10px;">Behavior Classification</div>
+
+        <div class="rpt-gauge">
+            <svg viewBox="0 0 120 70" width="160">
+                <path d="M10,60 A50,50 0 0,1 110,60" fill="none" stroke="#eee" stroke-width="10" stroke-linecap="round"/>
+                {% set pct = stats.attendance_pct %}
+                {% set color = 'var(--forest)' if pct >= 85 else ('var(--amber)' if pct >= 70 else 'var(--coral)') %}
+                {% set dash = (pct / 100 * 157)|round(1) %}
+                <path d="M10,60 A50,50 0 0,1 110,60" fill="none" stroke="{{ color }}" stroke-width="10"
+                      stroke-linecap="round" stroke-dasharray="{{ dash }} 157" />
+                <text x="60" y="58" text-anchor="middle" font-size="18" font-weight="700" fill="#1a2332">{{ pct }}%</text>
+            </svg>
+        </div>
+
+        <div class="prediction-result badge-{{ category|lower|replace(' ','')|replace('-','') }}" style="display:inline-block; padding:6px 20px; border-radius:100px; margin: 4px auto 16px;">
+            {{ category }}{% if category == 'Regular' %} Attendee{% elif category == 'At-Risk' %} Employee{% else %} Pattern{% endif %}
+        </div>
+
+        {% if proba_map %}
+        <div class="prediction-bars">
+            {% for cls, pct in proba_map.items() %}
+            <div class="progress-row" style="margin-bottom:6px;">
+                <div class="progress-row-head">
+                    <span style="font-size:12.5px;">{{ cls }}</span>
+                    <span class="legend-num">{{ pct }}%</span>
+                </div>
+                <div class="progress-track" style="height:6px;">
+                    <div class="progress-fill" style="width:{{ pct }}%; background: {% if cls=='Regular' %}var(--forest){% elif cls=='At-Risk' %}var(--coral){% else %}var(--amber){% endif %};"></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <p style="margin-top:16px; color:var(--slate-light); font-size:12px; text-align:left;">
+            Based on attendance history, punctuality, leave frequency, and weekly patterns over the last 30 days.
+        </p>
+    </div>
+</div>
+
+<!-- HR Insight Report — AUTO LOADS -->
+<div style="margin-top: 20px;">
+    <div class="insight-panel">
+        <div class="insight-header">
+            <div class="insight-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                </svg>
+            </div>
+            <div style="flex:1;">
+                <div class="card-title">HR Insight Report</div>
+                <div class="card-subtitle">Auto-generated written summary of this employee's attendance behaviour</div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="generateInsight()" id="regenerate-btn" style="display:none;">↻ Regenerate</button>
+        </div>
+
+        <div id="insightContent">
+            <div class="insight-placeholder">
+                <span class="loader"></span>
+                <div style="margin-top:12px; font-size:13px;">Generating attendance insight...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Attendance History Table -->
+<div class="card" style="margin-top:20px;">
+    <div class="card-header">
+        <div>
+            <div class="card-title">Attendance History</div>
+            <div class="card-subtitle">Last 60 records for {{ user.name }}</div>
+        </div>
+        <div class="rpt-filter-row">
+            <input type="text" id="histSearch" placeholder="Search by date or status..." oninput="filterHistory()" class="rpt-search">
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table id="histTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>Status</th>
+                    <th>Check In</th>
+                    <th>Check Out</th>
+                    <th>Hours</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% set days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+                {% for r in records %}
+                <tr class="hist-row">
+                    <td class="cell-muted">{{ r.date }}</td>
+                    <td class="cell-muted">
+                        {% set d = r.date|string %}
+                        <span style="font-size:12px;">—</span>
+                    </td>
+                    <td><span class="badge badge-{{ r.status|lower|replace(' ','') }}">{{ r.status }}</span></td>
+                    <td>{{ r.check_in or '—' }}</td>
+                    <td>{{ r.check_out or '—' }}</td>
+                    <td>{% if r.working_hours %}{{ r.working_hours }}h{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+// Fill in day names
+document.querySelectorAll('#histTable tbody tr').forEach(row => {
+    const dateStr = row.cells[0].textContent.trim();
+    if (dateStr && dateStr !== '—') {
+        const d = new Date(dateStr);
+        if (!isNaN(d)) row.cells[1].textContent = DAYS[d.getDay()];
+    }
+});
+
+// Auto-generate insight on page load
+window.addEventListener('DOMContentLoaded', () => { generateInsight(); });
+
+function generateInsight() {
+    const content = document.getElementById('insightContent');
+    document.getElementById('regenerate-btn').style.display = 'none';
+    content.innerHTML = `
+        <div class="insight-placeholder">
+            <span class="loader"></span>
+            <div style="margin-top:12px; font-size:13px;">Generating attendance insight...</div>
+        </div>`;
+
+    fetch('{{ url_for("generate_insight", emp_id=user.employee_id) }}', { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('regenerate-btn').style.display = 'inline-flex';
+            if (data.insight) {
+                const paras = data.insight.split('\n').filter(p => p.trim().length > 0);
+                let html = '<div class="insight-text">';
+                paras.forEach(p => { html += `<p>${p}</p>`; });
+                html += '</div>';
+
+                // Summary strip
+                html += `<div class="insight-summary-strip">
+                    <div class="iss-item">
+                        <span class="iss-label">Classification</span>
+                        <span class="iss-val iss-val-${data.category?.toLowerCase().replace(/[^a-z]/g,'')||'regular'}">${data.category || 'Regular'}</span>
+                    </div>
+                    <div class="iss-item">
+                        <span class="iss-label">Attendance</span>
+                        <span class="iss-val">{{ stats.attendance_pct }}%</span>
+                    </div>
+                    <div class="iss-item">
+                        <span class="iss-label">Absences</span>
+                        <span class="iss-val">{{ stats.absences }}</span>
+                    </div>
+                    <div class="iss-item">
+                        <span class="iss-label">Late Arrivals</span>
+                        <span class="iss-val">{{ stats.late_arrivals }}</span>
+                    </div>
+                </div>`;
+                content.innerHTML = html;
+            } else if (data.error) {
+                content.innerHTML = `
+                    <div class="insight-placeholder">
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--coral)"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        <div style="margin-top:10px; font-size:13px; color:var(--coral);">${data.error}</div>
+                        <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="generateInsight()">Try Again</button>
+                    </div>`;
+            }
+        })
+        .catch(() => {
+            document.getElementById('regenerate-btn').style.display = 'inline-flex';
+            content.innerHTML = `
+                <div class="insight-placeholder">
+                    <div style="font-size:13px; color:var(--coral);">Something went wrong. Please try again.</div>
+                    <button class="btn btn-outline btn-sm" style="margin-top:12px;" onclick="generateInsight()">Retry</button>
+                </div>`;
+        });
+}
+
+// History search filter
+function filterHistory() {
+    const q = document.getElementById('histSearch').value.toLowerCase();
+    document.querySelectorAll('.hist-row').forEach(row => {
+        row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

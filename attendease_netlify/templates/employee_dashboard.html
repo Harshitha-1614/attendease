@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="welcome-banner">
+    <div class="welcome-text">
+        <h2>Welcome back, {{ user.name.split(' ')[0] }}</h2>
+        <p>{{ user.designation }} · {{ user.department }} · Employee ID {{ user.employee_id }}</p>
+    </div>
+    <div class="checkin-actions">
+        <div id="clockBox" class="clock-display">--:--</div>
+        {% if not today_att %}
+        <button class="btn btn-amber" onclick="markAttendance('checkin')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Check In
+        </button>
+        {% elif today_att and not today_att.check_out %}
+        <button class="btn btn-outline" onclick="markAttendance('checkout')" style="background:#fff;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Check Out
+        </button>
+        {% else %}
+        <span class="badge badge-{{ today_att.status|lower|replace(' ','') }}" style="font-size:13px; padding:8px 16px;">
+            Day completed · {{ today_att.working_hours }} hrs
+        </span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon icon-forest">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div class="stat-label">This Month</div>
+        <div class="stat-value">{{ att_pct }}%</div>
+        <div class="stat-meta">{{ present_count }} of {{ total_month }} days present</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon icon-amber">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="stat-label">Late Arrivals</div>
+        <div class="stat-value">{{ stats_map.get('Late', 0) }}</div>
+        <div class="stat-meta">Days arrived after 9:30 AM</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon icon-coral">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        </div>
+        <div class="stat-label">Absences</div>
+        <div class="stat-value">{{ stats_map.get('Absent', 0) }}</div>
+        <div class="stat-meta">Recorded this month</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon icon-slate">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+        </div>
+        <div class="stat-label">Leave Requests</div>
+        <div class="stat-value">{{ pending_leave }}</div>
+        <div class="stat-meta">Currently pending review</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Last 7 Days</div>
+                <div class="card-subtitle">Your recent check-in and check-out activity</div>
+            </div>
+        </div>
+        <div class="timeline-list">
+            {% for r in recent %}
+            <div class="timeline-item">
+                <div>
+                    <div class="timeline-date">{{ r.date }}</div>
+                    <div class="timeline-day">{{ r.date|day_name }}</div>
+                </div>
+                <div class="timeline-times">
+                    {% if r.check_in %}<span>In: {{ r.check_in }}</span>{% endif %}
+                    {% if r.check_out %}<span>Out: {{ r.check_out }}</span>{% endif %}
+                    {% if r.working_hours %}<span>{{ r.working_hours }} hrs</span>{% endif %}
+                </div>
+                <span class="badge badge-{{ r.status|lower|replace(' ','') }}">{{ r.status }}</span>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <div class="empty-state-title">No attendance records yet</div>
+                <div>Check in for the first time to get started.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Monthly Breakdown</div>
+                <div class="card-subtitle">{{ today[:7] }} attendance summary</div>
+            </div>
+        </div>
+        <div class="legend-list">
+            {% set total = total_month if total_month > 0 else 1 %}
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span class="legend-dot" style="color: var(--forest);">Present</span>
+                    <span class="legend-num">{{ stats_map.get('Present', 0) }}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats_map.get('Present',0)/total*100)|round(1) }}%; background: var(--forest);"></div></div>
+            </div>
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span class="legend-dot" style="color: var(--amber);">Late</span>
+                    <span class="legend-num">{{ stats_map.get('Late', 0) }}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats_map.get('Late',0)/total*100)|round(1) }}%; background: var(--amber);"></div></div>
+            </div>
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span class="legend-dot" style="color: #4960B5;">Half Day</span>
+                    <span class="legend-num">{{ stats_map.get('Half Day', 0) }}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats_map.get('Half Day',0)/total*100)|round(1) }}%; background: #4960B5;"></div></div>
+            </div>
+            <div class="progress-row">
+                <div class="progress-row-head">
+                    <span class="legend-dot" style="color: var(--coral);">Absent</span>
+                    <span class="legend-num">{{ stats_map.get('Absent', 0) }}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width:{{ (stats_map.get('Absent',0)/total*100)|round(1) }}%; background: var(--coral);"></div></div>
+            </div>
+        </div>
+
+        <div style="margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-soft); display:flex; justify-content:space-between; align-items:center;">
+            <div>
+                <div class="card-subtitle">Need time off?</div>
+                <div style="font-weight:600; margin-top:2px;">Submit a leave request</div>
+            </div>
+            <a href="{{ url_for('apply_leave') }}" class="btn btn-outline btn-sm">Apply Leave</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clockBox').textContent = now.toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+function markAttendance(action) {
+    const fd = new FormData();
+    fd.append('action', action);
+    fetch('{{ url_for("mark_attendance") }}', {method:'POST', body: fd})
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.message);
+            }
+        });
+}
+</script>
+{% endblock %}
